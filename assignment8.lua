@@ -287,7 +287,7 @@ interp = function(expr, env)
         error("JLJ: expr to interp did not contain exprType")
     end
 
-    local currInterp = interps[expr.exprType]
+    local currInterp = interps[expr.exprType] --Gets the interp from corresponding interp from interps
 
     if currInterp ~= nil then
         return currInterp(expr, env)
