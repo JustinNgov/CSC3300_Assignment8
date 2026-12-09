@@ -1,1 +1,316 @@
-print("hello world")
+--ENVIRONMENT--
+local TopEnv = {
+    {sym = "false", val = {exprType = "BoolV", val = false}},
+    {sym = "true", val = {exprType = "BoolV", val = true}},
+    {sym = "+", val = {exprType = "PrimV", op = "+"}},
+    {sym = "-", val = {exprType = "PrimV", op = "-"}},
+    {sym = "*", val = {exprType = "PrimV", op = "*"}},
+    {sym = "/", val = {exprType = "PrimV", op = "/"}},
+    {sym = "=", val = {exprType = "PrimV", op = "="}},
+    {sym = "<=", val = {exprType = "PrimV", op = "<="}}
+}
+
+
+--SYNTAX TYPE EXAMPLES--
+local NumCExample = {
+    exprType = "NumC",
+    n = 327
+}
+
+local IdCExample = {
+    exprType = "IdC",
+    sym = "false"
+}
+
+local IfCExample = {
+    exprType = "IfC",
+    bool = {exprType = "IdC", sym = "false"},
+    ifTrue = {exprType = "NumC", n = 1},
+    ifFalse = {exprType = "NumC", n = 0}
+}
+
+local AppCExample = {
+    exprType = "AppC",
+    func = {exprType = "IdC", sym = "+"},
+    leftArg = {exprType = "NumC", n = 300},
+    rightArg = {exprType = "NumC", n = 27}
+}
+
+local LamCExample = {
+    exprType = "LamC",
+    leftSym = "x",
+    rightSym = "y",
+    body = {
+        exprType = "AppC",
+        func = {exprType = "IdC", sym = "+"},
+        leftArg = {exprType = "IdC", sym = "x"},
+        rightArg = {
+            exprType = "AppC",
+            func = {exprType = "IdC", sym = "+"},
+            leftArg = {exprType = "IdC", sym = "y"},
+            rightArg = {exprType = "NumC", n = 7}
+        }
+    }
+}
+
+local AppliedLamCExample = {
+    exprType = "AppC",
+    func = LamCExample,
+    leftArg = {exprType = "NumC", n = 300},
+    rightArg = {exprType = "NumC", n = 20}
+}
+
+--VALUE TYPES--
+local NumVExample = {
+    exprType = "NumV",
+    n = 327
+}
+
+local BoolVExample = {
+    exprType = "BoolV",
+    val = true
+}
+
+local PrimVExample = {
+    exprType = "PrimV",
+    op = "+"
+}
+
+local CloVExample = {
+    exprType = "CloV",
+    leftSym = "x",
+    rightSym = "y",
+    expr = {
+        exprType = "AppC",
+        func = {exprType = "IdC", sym = "+"},
+        leftArg = {exprType = "IdC", sym = "y"},
+        rightArg = {
+            exprType = "AppC",
+            func = {exprType = "IdC", sym = "+"},
+            leftArg = {exprType = "IdC", sym = "y"},
+            rightArg = {exprType = "NumC", n = 7}
+        }
+    },
+    env = TopEnv
+}
+
+
+--Takes a string and two tables storing values
+--Returns a table storing a value
+local function applyPrim(op, leftArg, rightArg)
+    if op == "+" then
+        if leftArg.exprType ~= "NumV" or rightArg.exprType ~= "NumV" then
+            error("JLJ: Addition requires NumV and NumV")
+        elseif type(leftArg.n) ~= "number" or type(rightArg.n) ~= "number" then 
+            error("JLJ: Invalid NumV")
+        end
+        return {exprType = "NumV", n = leftArg.n + rightArg.n}
+
+    elseif op == "-" then
+        if leftArg.exprType ~= "NumV" or rightArg.exprType ~= "NumV" then
+            error("JLJ: Subtraction requires NumV and NumV")
+        elseif type(leftArg.n) ~= "number" or type(rightArg.n) ~= "number" then 
+            error("JLJ: Invalid NumV")
+        end
+        return {exprType = "NumV", n = leftArg.n - rightArg.n}
+
+    elseif op == "*" then
+        if leftArg.exprType ~= "NumV" or rightArg.exprType ~= "NumV" then
+            error("JLJ: Multiplication requires NumV and NumV")
+        elseif type(leftArg.n) ~= "number" or type(rightArg.n) ~= "number" then 
+            error("JLJ: Invalid NumV")
+        end
+        return {exprType = "NumV", n = leftArg.n * rightArg.n}
+        
+    elseif op == "/" then
+        if leftArg.exprType ~= "NumV" or rightArg.exprType ~= "NumV" then
+            error("JLJ: Division requires NumV and Non-Zero NumV")
+        elseif type(leftArg.n) ~= "number" or type(rightArg.n) ~= "number" then 
+            error("JLJ: Invalid NumV")
+        elseif rightArg.n == 0 then
+            error("JLJ: Cannot divide by Zero")
+        end
+        return {exprType = "NumV", n = leftArg.n / rightArg.n}
+        
+    elseif op == "=" then --Only works on NumV because lazy
+        if leftArg.exprType ~= "NumV" or rightArg.exprType ~= "NumV" then
+            error("JLJ: Equalities requires NumV and NumV")
+        elseif type(leftArg.n) ~= "number" or type(rightArg.n) ~= "number" then 
+            error("JLJ: Invalid NumV")
+        end
+        return {exprType = "BoolV", val = leftArg.n == rightArg.n}
+
+    elseif op == "<=" then --Only works on NumV because lazy
+        if leftArg.exprType ~= "NumV" or rightArg.exprType ~= "NumV" then
+            error("JLJ: Equalities requires NumV and NumV")
+        elseif type(leftArg.n) ~= "number" or type(rightArg.n) ~= "number" then 
+            error("JLJ: Invalid NumV")
+        end
+        return {exprType = "BoolV", val = leftArg.n <= rightArg.n}
+    end
+end
+
+
+local interp --Defined interp early so you can use it in the sub-interps
+
+--Takes a table storing a NumC and a list of tables storing bindings
+--Returns a table storing a NumV
+local function interpNumC(expr, env)
+    if type(expr.n) == "number" then --checks if expr contains a 'n', and if it is a number
+        return {exprType = "NumV", n = expr.n}
+    end
+
+    error("JLJ: Invalid NumC")
+
+end
+
+--Takes a table storing an IdC and a list of tables storing bindings
+--Returns a table storing a value
+local function interpIdC(expr, env)
+    if expr.sym == nil then --if there is no expr.sym, it will return nil and error
+        error("JLJ: IdC did not contain sym")
+    end
+
+    for i, bind in ipairs(env) do
+        if bind.sym == expr.sym then
+            if type(bind.val) == nil then --checks if this bind contains a 'val'
+                error("JLJ: Invalid Environment")
+            else
+                return bind.val
+            end
+        end
+    end
+
+    error("JLJ: Undefined Binding")
+
+end
+
+--Takes a table storing an IfC and a list of tables storing bindings
+--Returns a table storing a value
+local function interpIfC(expr, env)
+    if expr.bool == nil then
+        error("JLJ: IfC did not contain bool")
+    elseif expr.ifTrue == nil then
+        error("JLJ: IfC did not contain ifTrue")
+    elseif expr.ifFalse == nil then
+        error("JLJ: IfC did not contain ifElse")
+    end
+
+    local bool = interp(expr.bool, env)
+    if type(bool.val) ~= "boolean" then --not equal is ~= for some reason
+        error("JLJ: Invalid IfC Boolean")
+    elseif bool.val then
+        return interp(expr.ifTrue, env)
+    elseif not bool.val then
+        return interp(expr.ifFalse, env)
+    end
+
+    error("JLJ: Invalid IfC bool")
+
+end
+
+--Takes a table storing an AppC and a list of tables storing bindings
+--Returns a table storing a value
+local function interpAppC(expr, env)
+    if expr.func == nil then
+        error("JLJ: AppC did not contain func")
+    elseif expr.leftArg == nil then
+        error("JLJ: AppC did not contain leftArg")
+    elseif expr.rightArg == nil then
+        error("JLJ: AppC did not contain rightArg")
+    end
+
+    local funcVal = interp(expr.func, env)
+    if funcVal.exprType == nil then
+        error("JLJ: Interpreted AppC func did not contain exprType")
+
+    elseif funcVal.exprType == "CloV" then
+        if funcVal.expr == nil then
+            error("JLJ: CloV did not contain expr")
+        elseif funcVal.leftSym == nil then
+            error("JLJ: CloV did not contain leftSym")
+        elseif funcVal.rightSym == nil then
+            error("JLJ: CloV did not contain rightSym")
+        end
+
+        local newEnv = env
+        table.insert(newEnv, {sym = funcVal.leftSym, val = interp(expr.leftArg, env)})
+        table.insert(newEnv, {sym = funcVal.rightSym, val = interp(expr.rightArg, env)})
+        return interp(funcVal.expr, newEnv)
+
+    elseif funcVal.exprType == "PrimV" then
+        if funcVal.op == nil then
+            error("JLJ: PrimV did not contain op")
+        end
+
+        return applyPrim(funcVal.op, interp(expr.leftArg, env), interp(expr.rightArg, env))
+    end
+
+    error("JLJ: Invalid AppC func")
+
+
+end
+
+--Takes a table storing a LamC and a list of tables storing bindings
+--Returns a table storing a CloV
+local function interpLamC(expr, env)
+    if expr.body == nil then
+        error("JLJ: LamC did not contain body")
+    elseif expr.leftSym == nil then
+        error("JLJ: LamC did not contain leftSym")
+    elseif expr.rightSym == nil then
+        error("JLJ: LamC did not contain rightSym")
+    end
+
+    return {
+        exprType = "CloV",
+        leftSym = expr.leftSym,
+        rightSym = expr.rightSym,
+        expr = expr.body,
+        env = env}
+
+end
+
+--Stores the different interps in a table
+local interps = {
+    NumC = interpNumC,
+    IdC = interpIdC,
+    IfC = interpIfC,
+    AppC = interpAppC,
+    LamC = interpLamC,
+}
+
+--Takes a table storing an expression and a list of tables storing bindings
+--Returns a table storing a value
+interp = function(expr, env)
+    if expr.exprType == nil then
+        error("JLJ: expr to interp did not contain exprType")
+    end
+
+    local currInterp = interps[expr.exprType]
+
+    if currInterp ~= nil then
+        return currInterp(expr, env)
+    end
+
+    error("JLJ: expr to interp did not contain exprType")
+
+end
+
+local result = interp(NumCExample, TopEnv)
+print("NumCExample: ", result.exprType, result.n)
+
+result = interp(IdCExample, TopEnv)
+print("IdCExample: ", result.exprType, result.val)
+
+result = interp(IfCExample, TopEnv)
+print("IfCExample: ", result.exprType, result.n)
+
+result = interp(AppCExample, TopEnv)
+print("AppCExample: ", result.exprType, result.n)
+
+result = interp(LamCExample, TopEnv)
+print("LamCExample: ", result.exprType, result.leftSym, result.rightSym, result.expr, result.env)
+
+result = interp(AppliedLamCExample, TopEnv)
+print("AppliedLamCExample: ", result.exprType, result.n)
