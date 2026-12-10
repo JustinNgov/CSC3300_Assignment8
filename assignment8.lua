@@ -161,6 +161,32 @@ local function applyPrim(op, leftArg, rightArg)
 end
 
 
+--Takes a table storing a value
+--Returns a string representing that value same as racket
+local function serialize(val)
+    if val.exprType == "NumV" then
+        if val.n == math.floor(val.n) then
+            return string.format("%d", val.n)
+        end
+        return tostring(val.n)
+
+    elseif val.exprType == "StrV" then
+        return string.format("%q", val.s)
+
+    elseif val.exprType == "BoolV" then
+        return tostring(val.val)
+
+    elseif val.exprType == "CloV" then
+        return "#<procedure>"
+
+    elseif val.exprType == "PrimV" then
+        return "#<primop>"
+    end
+
+    error("JLJ: invalid format to serialize ")
+end
+
+
 local interp --Defined interp early so you can use it in the sub-interps
 
 --Takes a table storing a NumC and a list of tables storing bindings
@@ -254,10 +280,22 @@ local function interpAppC(expr, env)
             error("JLJ: CloV did not contain rightSym")
         end
 
-        local newEnv = env
-        table.insert(newEnv, {sym = funcVal.leftSym, val = interp(expr.leftArg, env)})
-        table.insert(newEnv, {sym = funcVal.rightSym, val = interp(expr.rightArg, env)})
+        -- This is fix for the mutated environments that builds on closures env
+        local leftVal = interp(expr.leftArg, env)
+        local rightVal = interp(expr.rightArg, env)
+
+        local newEnv = {
+            {sym = funcVal.leftSym, val = leftVal},
+            {sym = funcVal.rightSym, val = rightVal}
+        }
+
+        for _, binding in ipairs(funcVal.env) do
+            table.insert(newEnv, binding)
+        end
+
         return interp(funcVal.expr, newEnv)
+
+
 
     elseif funcVal.exprType == "PrimV" then
         if funcVal.op == nil then
@@ -319,23 +357,10 @@ interp = function(expr, env)
 
 end
 
-local result = interp(NumCExample, TopEnv)
-print("NumCExample: ", result.exprType, result.n)
-
-result = interp(StrCExample, TopEnv)
-print("StrCExample: ", result.exprType, result.s)
-
-result = interp(IdCExample, TopEnv)
-print("IdCExample: ", result.exprType, result.val)
-
-result = interp(IfCExample, TopEnv)
-print("IfCExample: ", result.exprType, result.n)
-
-result = interp(AppCExample, TopEnv)
-print("AppCExample: ", result.exprType, result.n)
-
-result = interp(LamCExample, TopEnv)
-print("LamCExample: ", result.exprType, result.leftSym, result.rightSym, result.expr, result.env)
-
-result = interp(AppliedLamCExample, TopEnv)
-print("AppliedLamCExample: ", result.exprType, result.n)
+print("NumCExample: ", serialize(interp(NumCExample, TopEnv)))
+print("StrCExample: ", serialize(interp(StrCExample, TopEnv)))
+print("IdCExample: ", serialize(interp(IdCExample, TopEnv)))
+print("IfCExample: ", serialize(interp(IfCExample, TopEnv)))
+print("AppCExample: ", serialize(interp(AppCExample, TopEnv)))
+print("LamCExample: ", serialize(interp(LamCExample, TopEnv)))
+print("AppliedLamCExample: ", serialize(interp(AppliedLamCExample, TopEnv)))
