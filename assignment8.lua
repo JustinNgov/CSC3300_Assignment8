@@ -332,9 +332,16 @@ interp = function(expr, env)
 
 end
 
-print("NumCExample: ", serialize(interp(NumCExample, TopEnv)))
-print("IdCExample: ", serialize(interp(IdCExample, TopEnv)))
-print("IfCExample: ", serialize(interp(IfCExample, TopEnv)))
-print("AppCExample: ", serialize(interp(AppCExample, TopEnv)))
-print("LamCExample: ", serialize(interp(LamCExample, TopEnv)))
-print("AppliedLamCExample: ", serialize(interp(AppliedLamCExample, TopEnv)))
+
+--Interprets expression in top env and serializes the result
+local function topInterp(expr)
+    return serialize(interp(expr, TopEnv))
+end
+
+
+print("NumCExample: ", topInterp(NumCExample))
+print("IdCExample: ", topInterp(IdCExample))
+print("IfCExample: ", topInterp(IfCExample))
+print("AppCExample: ", topInterp(AppCExample))
+print("LamCExample: ", topInterp(LamCExample))
+print("AppliedLamCExample: ", topInterp(AppliedLamCExample))
