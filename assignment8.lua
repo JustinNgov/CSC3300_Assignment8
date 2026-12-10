@@ -233,10 +233,22 @@ local function interpAppC(expr, env)
             error("JLJ: CloV did not contain rightSym")
         end
 
-        local newEnv = env
-        table.insert(newEnv, {sym = funcVal.leftSym, val = interp(expr.leftArg, env)})
-        table.insert(newEnv, {sym = funcVal.rightSym, val = interp(expr.rightArg, env)})
+        -- This is fix for the mutated environments that builds on closures env
+        local leftVal = interp(expr.leftArg, env)
+        local rightVal = interp(expr.rightArg, env)
+
+        local newEnv = {
+            {sym = funcVal.leftSym, val = leftVal},
+            {sym = funcVal.rightSym, val = rightVal}
+        }
+
+        for _, binding in ipairs(funcVal.env) do
+            table.insert(newEnv, binding)
+        end
+
         return interp(funcVal.expr, newEnv)
+
+
 
     elseif funcVal.exprType == "PrimV" then
         if funcVal.op == nil then
