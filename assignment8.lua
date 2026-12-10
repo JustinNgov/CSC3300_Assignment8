@@ -1,3 +1,21 @@
+-- our custom check equals since Lua doesn't have one built in
+local function checkEquals(expected, actual)
+    if expected ~= actual then
+        error(string.format("JLJ: Expected %s but got %s", expected, actual))
+    end
+end
+
+local function checkError(fn)
+    local ok, err = pcall(fn)
+    if ok or not string.find(err, "JLJ", 1, true) then
+        error("JLJ: Expected a JLJ error", 2)
+    end
+end
+
+
+
+
+
 --ENVIRONMENT--
 local TopEnv = {
     {sym = "false", val = {exprType = "BoolV", val = false}},
@@ -9,6 +27,23 @@ local TopEnv = {
     {sym = "=", val = {exprType = "PrimV", op = "="}},
     {sym = "<=", val = {exprType = "PrimV", op = "<="}}
 }
+
+local function NumC(n) return {exprType = "NumC", n = n} end
+local function StrC(s) return {exprType = "StrC", s = s} end
+local function IdC(sym) return {exprType = "IdC", sym = sym} end
+local function IfC(bool, ifTrue, ifFalse)
+    return {exprType = "IfC", bool = bool, ifTrue = ifTrue, ifFalse = ifFalse}
+end
+local function AppC(func, leftArg, rightArg)
+    return {exprType = "AppC", func = func, leftArg = leftArg, rightArg = rightArg}
+end
+local function LamC(leftSym, rightSym, body)
+    return {exprType = "LamC", leftSym = leftSym, rightSym = rightSym, body = body}
+end
+
+local function NumV(n) return {exprType = "NumV", n = n} end
+local function StrV(s) return {exprType = "StrV", s = s} end
+local function BoolV(b) return {exprType = "BoolV", val = b} end
 
 
 --SYNTAX TYPE EXAMPLES--
@@ -175,6 +210,19 @@ local function applyPrim(op, leftArg, rightArg)
     end
 end
 
+checkEquals(7, applyPrim("+", NumV(3), NumV(4)).n)
+checkEquals(-1, applyPrim("-", NumV(3), NumV(4)).n)
+checkEquals(12, applyPrim("*", NumV(3), NumV(4)).n)
+checkEquals(4, applyPrim("/", NumV(8), NumV(2)).n)
+checkEquals(true, applyPrim("<=", NumV(3), NumV(3)).val)
+checkEquals(true, applyPrim("=", NumV(3), NumV(3)).val)
+
+checkError(function() applyPrim("/", NumV(1), NumV(0)) end)
+checkError(function() applyPrim("+", BoolV(true), NumV(1)) end)
+checkError(function() applyPrim("-", StrV("a"), NumV(1)) end)
+checkError(function() applyPrim("*", NumV(1), BoolV(false)) end)
+checkError(function() applyPrim("<=", StrV("a"), NumV(1)) end)
+
 
 --Takes a table storing a value
 --Returns a string representing that value same as racket
@@ -200,6 +248,18 @@ local function serialize(val)
 
     error("JLJ: invalid format to serialize ")
 end
+
+checkEquals("327", serialize(NumV(327)))
+checkEquals("4", serialize(NumV(4.0)))
+checkEquals("2.5", serialize(NumV(2.5)))
+
+checkEquals('"hi"', serialize(StrV("hi")))
+checkEquals("true", serialize(BoolV(true)))
+checkEquals("false", serialize(BoolV(false)))
+
+checkEquals("#<primop>", serialize({exprType = "PrimV", op = "+"}))
+checkEquals("#<procedure>", serialize(CloVExample))
+checkError(function() serialize({exprType = "blobglob"}) end)
 
 
 local interp --Defined interp early so you can use it in the sub-interps
@@ -378,7 +438,7 @@ local function topInterp(expr)
     return serialize(interp(expr, TopEnv))
 end
 
-
+-- originals with examples
 print("NumCExample: ", topInterp(NumCExample))
 print("StrCExample: ", topInterp(StrCExample))
 print("IdCExample: ", topInterp(IdCExample))
@@ -386,3 +446,26 @@ print("IfCExample: ", topInterp(IfCExample))
 print("AppCExample: ", topInterp(AppCExample))
 print("LamCExample: ", topInterp(LamCExample))
 print("AppliedLamCExample: ", topInterp(AppliedLamCExample))
+
+--interpNumC
+checkEquals("327", topInterp(NumCExample))
+checkEquals('"hi"', topInterp(StrCExample))
+checkError(function() topInterp({exprType = "NumC", n = "oops"}) end)
+
+--interpIdC
+checkEquals("#<primop>", topInterp(IdC("+")))
+checkError(function() topInterp(IdC("notAVariable")) end)
+
+--interpIfC
+checkEquals("1", topInterp(IfC(IdC("true"), NumC(1), NumC(2))))
+checkEquals("10", topInterp(IfC(AppC(IdC("<="), NumC(1), NumC(2)), NumC(10), NumC(20))))
+checkError(function() topInterp(IfC(NumC(327), NumC(1), NumC(2))) end)
+
+--interpAppC 
+checkEquals("22", topInterp(AppC(IdC("+"), NumC(4), AppC(IdC("*"), NumC(9), NumC(2)))))
+checkEquals("327", topInterp(AppliedLamCExample))
+checkError(function() topInterp(AppC(NumC(5), NumC(1), NumC(2))) end)
+
+--interpLamC
+checkEquals("#<procedure>", topInterp(LamCExample))
+checkError(function() topInterp({exprType = "LamC", leftSym = "x", rightSym = "y"}) end)
