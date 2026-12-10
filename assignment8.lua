@@ -143,12 +143,27 @@ local function applyPrim(op, leftArg, rightArg)
         return {exprType = "NumV", n = leftArg.n / rightArg.n}
         
     elseif op == "=" then --Only works on NumV because lazy
-        if leftArg.exprType ~= "NumV" or rightArg.exprType ~= "NumV" then
-            error("JLJ: Equalities requires NumV and NumV")
-        elseif type(leftArg.n) ~= "number" or type(rightArg.n) ~= "number" then 
-            error("JLJ: Invalid NumV")
+        if leftArg.exprType == "NumV" and rightArg.exprType == "NumV" then
+            if type(leftArg.n) ~= "number" or type(rightArg.n) ~= "number" then
+                error("JLJ: Invalid NumV")
+            end
+            return {exprType = "BoolV", val = leftArg.n == rightArg.n}
+
+        elseif leftArg.exprType == "StrV" and rightArg.exprType == "StrV" then
+            if type(leftArg.s) ~= "string" or type(rightArg.s) ~= "string" then
+                error("JLJ: Invalid StrV")
+            end
+            return {exprType = "BoolV", val = leftArg.s == rightArg.s}
+            
+        elseif leftArg.exprType == "BoolV" and rightArg.exprType == "BoolV" then
+            if type(leftArg.val) ~= "boolean" or type(rightArg.val) ~= "boolean" then
+                error("JLJ: Invalid BoolV")
+            end
+            return {exprType = "BoolV", val = leftArg.val == rightArg.val}
+
+        else
+            return {exprType = "BoolV", val = false}
         end
-        return {exprType = "BoolV", val = leftArg.n == rightArg.n}
 
     elseif op == "<=" then --Only works on NumV because lazy
         if leftArg.exprType ~= "NumV" or rightArg.exprType ~= "NumV" then
