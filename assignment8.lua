@@ -17,6 +17,11 @@ local NumCExample = {
     n = 327
 }
 
+local StrCExample = {
+    exprType = "StrC",
+    s = "hi"
+}
+
 local IdCExample = {
     exprType = "IdC",
     sym = "false"
@@ -64,6 +69,11 @@ local AppliedLamCExample = {
 local NumVExample = {
     exprType = "NumV",
     n = 327
+}
+
+local StrVExample = {
+    exprType = "StrV",
+    s = "hi"
 }
 
 local BoolVExample = {
@@ -163,6 +173,17 @@ local function interpNumC(expr, env)
     error("JLJ: Invalid NumC")
 
 end
+
+-- Takes a table storing a StrC and a list of tables storing bindings
+-- Returns a table storing a StrV
+local function interpStrC(expr, env)
+    if type(expr.s) == "string" then
+        return {exprType = "StrV", s = expr.s}
+    end
+
+    error("JLJ: Invalid StrC")
+end
+
 
 --Takes a table storing an IdC and a list of tables storing bindings
 --Returns a table storing a value
@@ -274,6 +295,7 @@ end
 --Stores the different interps in a table
 local interps = {
     NumC = interpNumC,
+    StrC = interpStrC,
     IdC = interpIdC,
     IfC = interpIfC,
     AppC = interpAppC,
@@ -299,6 +321,9 @@ end
 
 local result = interp(NumCExample, TopEnv)
 print("NumCExample: ", result.exprType, result.n)
+
+result = interp(StrCExample, TopEnv)
+print("StrCExample: ", result.exprType, result.s)
 
 result = interp(IdCExample, TopEnv)
 print("IdCExample: ", result.exprType, result.val)
